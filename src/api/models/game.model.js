@@ -52,12 +52,27 @@ const gameSchema = new mongoose.Schema(
       min: [1970, 'El año debe ser mayor a 1970'],
       max: [new Date().getFullYear() + 1, 'El año no puede ser muy futuro']
     },
+    rating: {
+      type: Number,
+      min: [0, 'La valoración mínima es 0'],
+      max: [10, 'La valoración máxima es 10'],
+      default: 0
+    },
+    description: {
+      type: String,
+      trim: true,
+      default: ''
+    },
+    available: {
+      type: Boolean,
+      default: true
+    },
     price: {
       type: Number,
       min: [0, 'El precio no puede ser negativo'],
       default: 0
     },
-     image: {
+    image: {
       type: String,
       default: ''
     }

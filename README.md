@@ -23,7 +23,7 @@ API RESTful completa desarrollada con Node.js, Express y MongoDB para gestionar 
 - ✅ Sistema de autenticación con JWT
 - ✅ Roles de usuario (user/admin) con permisos diferenciados
 - ✅ Subida de imágenes de perfil con Cloudinary
-- ✅ Gestión de juegos favoritos sin duplicados
+- ✅ Gestión de juegos favoritos sin duplicados usando operadores MongoDB
 - ✅ CRUD completo de usuarios y videojuegos
 - ✅ Eliminación automática de imágenes al borrar usuarios
 - ✅ Validaciones robustas en los modelos
@@ -63,9 +63,8 @@ Antes de comenzar, asegúrate de tener instalado:
 
 ### 1. Clonar el repositorio
 ```bash
-git clone https://github.com/isaac-davv/proyecto-backend.git
-cd proyecto-backend
-
+git clone https://github.com/isaac-davv/backend-practica.git
+cd backend-practica
 ```
 
 ### 2. Instalar dependencias
@@ -196,6 +195,14 @@ image: [archivo de imagen]
 | DELETE | `/api/users/favorites/:gameId` | Eliminar juego de favoritos | user, admin |
 | DELETE | `/api/users/:id` | Eliminar cuenta | user (propia), admin (cualquiera) |
 
+**⚠️ NOTA TÉCNICA:** La ruta `PUT /api/users/profile` utiliza una función unificada llamada `updateUser` que permite:
+- Actualizar datos del perfil (username, email, imagen)
+- Gestionar juegos favoritos (cuando se usa desde las rutas `/favorites`)
+
+Esta función utiliza operadores de MongoDB:
+- **`$addToSet`** para añadir favoritos sin duplicados
+- **`$pull`** para eliminar favoritos del array
+
 **Ejemplo - Ver perfil:**
 ```bash
 GET http://localhost:3000/api/users/profile
@@ -281,12 +288,17 @@ Content-Type: application/json
   "platform": "Multi-plataforma",
   "developer": "CD Projekt Red",
   "releaseYear": 2020,
-  "rating": 8.5,
   "price": 49.99,
+  "rating": 8.5,
   "description": "Un RPG de acción en Night City",
   "available": true
 }
 ```
+
+**⚠️ NOTA:** Los campos `rating`, `description` y `available` son opcionales. Si no se especifican:
+- `rating` → 0
+- `description` → ""
+- `available` → true
 
 ---
 
@@ -314,6 +326,9 @@ Content-Type: application/json
   developer: String (requerido),
   releaseYear: Number (min: 1970, max: año actual + 1),
   price: Number (min: 0, default: 0),
+  rating: Number (min: 0, max: 10, default: 0),
+  description: String (texto descriptivo),
+  available: Boolean (default: true),
   image: String (URL),
   timestamps: true (createdAt, updatedAt)
 }
@@ -336,7 +351,7 @@ Content-Type: application/json
 - ✅ Ver y actualizar su propio perfil
 - ✅ Subir/cambiar su foto de perfil
 - ✅ Ver todos los videojuegos
-- ✅ Añadir juegos a favoritos (sin duplicados)
+- ✅ Añadir juegos a favoritos (sin duplicados gracias a `$addToSet`)
 - ✅ Eliminar juegos de favoritos
 - ✅ Eliminar su propia cuenta
 
@@ -380,7 +395,7 @@ Content-Type: application/json
    - Un admin puede eliminar cualquier cuenta (excepto cambiar su rol antes)
 
 4. **Juegos favoritos sin duplicados**
-   - El sistema verifica que un juego no esté ya en favoritos
+   - El sistema usa el operador `$addToSet` de MongoDB que previene duplicados automáticamente
    - No se pierden datos al añadir nuevos favoritos
 
 5. **Eliminación de imágenes**
@@ -391,7 +406,7 @@ Content-Type: application/json
 
 ## 🌱 Semilla de Datos
 
-El proyecto incluye una semilla que popula la base de datos con 15 videojuegos de ejemplo.
+El proyecto incluye una semilla que popula la base de datos con 15 videojuegos de ejemplo incluyendo ratings, descripciones y disponibilidad.
 
 ### Ejecutar la semilla:
 ```bash
@@ -400,21 +415,21 @@ npm run seed
 
 ### Juegos incluidos:
 
-- The Legend of Zelda: Breath of the Wild
-- God of War
-- Elden Ring
-- Red Dead Redemption 2
-- Minecraft
-- Fortnite
-- The Witcher 3: Wild Hunt
-- Super Mario Odyssey
-- Halo Infinite
-- FIFA 24
-- Dark Souls III
-- Animal Crossing: New Horizons
-- Resident Evil Village
-- Hollow Knight
-- Gran Turismo 7
+- The Legend of Zelda: Breath of the Wild (Rating: 9.7)
+- God of War (Rating: 9.5)
+- Elden Ring (Rating: 9.3)
+- Red Dead Redemption 2 (Rating: 9.7)
+- Minecraft (Rating: 9.0)
+- Fortnite (Rating: 8.2)
+- The Witcher 3: Wild Hunt (Rating: 9.8)
+- Super Mario Odyssey (Rating: 9.6)
+- Halo Infinite (Rating: 8.3)
+- FIFA 24 (Rating: 7.5)
+- Dark Souls III (Rating: 9.2)
+- Animal Crossing: New Horizons (Rating: 9.0)
+- Resident Evil Village (Rating: 8.8)
+- Hollow Knight (Rating: 9.3)
+- Gran Turismo 7 (Rating: 8.7)
 
 **⚠️ Importante:** La semilla elimina todos los juegos existentes antes de insertar los nuevos, pero NO elimina usuarios.
 
@@ -422,7 +437,7 @@ npm run seed
 
 ## 📁 Estructura del Proyecto
 ```
-videogames-backend/
+proyecto-backend/
 │
 ├── src/
 │   ├── api/
@@ -493,6 +508,27 @@ Content-Type: application/json
 GET /api/games
 ```
 
+**Respuesta:**
+```json
+{
+  "count": 15,
+  "games": [
+    {
+      "_id": "...",
+      "title": "Elden Ring",
+      "genre": "RPG",
+      "platform": "Multi-plataforma",
+      "developer": "FromSoftware",
+      "releaseYear": 2022,
+      "price": 59.99,
+      "rating": 9.3,
+      "description": "Un RPG de acción oscuro...",
+      "available": true
+    }
+  ]
+}
+```
+
 #### 4. Añadir juego a favoritos
 ```bash
 POST /api/users/favorites
@@ -501,6 +537,23 @@ Content-Type: application/json
 
 {
   "gameId": "id_del_juego"
+}
+```
+
+**Respuesta:**
+```json
+{
+  "message": "Juego añadido a favoritos",
+  "user": { ... },
+  "favoriteGames": [
+    {
+      "_id": "...",
+      "title": "Elden Ring",
+      "genre": "RPG",
+      "platform": "Multi-plataforma",
+      "rating": 9.3
+    }
+  ]
 }
 ```
 
@@ -520,7 +573,23 @@ Content-Type: application/json
   "gameId": "mismo_id"
 }
 ```
-→ Error: "Este juego ya está en tus favoritos"
+
+**Respuesta:** El juego NO se duplica gracias al operador `$addToSet` de MongoDB. La operación es exitosa pero el array de favoritos permanece sin cambios.
+
+#### 7. Eliminar juego de favoritos
+```bash
+DELETE /api/users/favorites/id_del_juego
+Authorization: Bearer tu_token
+```
+
+**Respuesta:**
+```json
+{
+  "message": "Juego eliminado de favoritos",
+  "user": { ... },
+  "favoriteGames": []
+}
+```
 
 ---
 
@@ -579,7 +648,7 @@ Este proyecto es de código abierto y está disponible para fines educativos.
 
 ## 👨‍💻 Autor
 
-**Tu Nombre**
+**Isaac Correa**
 
 - GitHub: [isaac-davv](https://github.com/isaac-davv)
 - Email: isaaccorrea96@icloud.com

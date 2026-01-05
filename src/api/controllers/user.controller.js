@@ -8,13 +8,11 @@ const register = async (req, res) => {
   try {
     const { username, email, password } = req.body;
     
-    // Verificar si existe
     const existingUser = await User.findOne({ $or: [{ email }, { username }] });
     if (existingUser) {
       return res.status(400).json({ message: 'Usuario o email ya existe' });
     }
 
-    // Crear usuario (SIEMPRE con role: user)
     const userData = {
       username,
       email,
@@ -22,7 +20,6 @@ const register = async (req, res) => {
       role: 'user'
     };
 
-    // Si hay imagen, añadirla
     if (req.file) {
       userData.image = req.file.path;
     }
@@ -92,33 +89,71 @@ const getProfile = async (req, res) => {
   }
 };
 
-// Actualizar juegos favoritos (añadir o eliminar)
-const updateFavoriteGames = async (req, res) => {
+// Actualizar usuario (perfil y favoritos)
+const updateUser = async (req, res) => {
   try {
-    const gameId = req.params.gameId || req.body.gameId;
-  
-    const isRemove = req.method === 'DELETE';
-    const operation = isRemove ? '$pull' : '$addToSet';
+    const updates = {};
+    const { username, email, gameId } = req.body;
+    const { gameId: gameIdParam } = req.params;
+    
+    // Determinar si es añadir o eliminar favorito
+    const isRemovingFavorite = req.method === 'DELETE';
+    const favoriteGameId = gameIdParam || gameId;
 
-    const updatedUser = await User.findByIdAndUpdate(
+    // Si hay gameId, es una operación de favoritos
+    if (favoriteGameId) {
+      // Verificar que el juego existe
+      const game = await Game.findById(favoriteGameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Juego no encontrado' });
+      }
+
+      // Usar operadores MongoDB para manejar el array
+      if (isRemovingFavorite) {
+        
+        updates.$pull = { favoriteGames: favoriteGameId };
+      } else {
+        
+        updates.$addToSet = { favoriteGames: favoriteGameId };
+      }
+    }
+
+    // Si hay datos de perfil para actualizar
+    if (username) updates.username = username;
+    if (email) updates.email = email;
+
+    // Si hay nueva imagen
+    if (req.file) {
+      if (req.user.image) {
+        await deleteFile(req.user.image);
+      }
+      updates.image = req.file.path;
+    }
+
+    const user = await User.findByIdAndUpdate(
       req.user._id,
-      { [operation]: { favoriteGames: gameId } }, 
-      { new: true } 
+      updates,
+      { new: true, runValidators: true }
     )
     .select('-password')
     .populate('favoriteGames', 'title genre platform rating');
 
-    if (!updatedUser) {
-      return res.status(404).json({ message: 'Usuario no encontrado' });
+    // Mensaje apropiado según la operación
+    let message = 'Usuario actualizado exitosamente';
+    if (favoriteGameId) {
+      message = isRemovingFavorite 
+        ? 'Juego eliminado de favoritos' 
+        : 'Juego añadido a favoritos';
     }
 
     res.json({
-      message: isRemove ? 'Juego eliminado' : 'Juego añadido',
-      favoriteGames: updatedUser.favoriteGames
+      message,
+      user,
+      favoriteGames: user.favoriteGames
     });
   } catch (error) {
     res.status(500).json({ 
-      message: 'Error al actualizar favoritos', 
+      message: 'Error al actualizar usuario', 
       error: error.message 
     });
   }
@@ -139,40 +174,6 @@ const getFavoriteGames = async (req, res) => {
     res.status(500).json({ message: 'Error', error: error.message });
   }
 };
-
-// NUEVA función: Actualizar perfil (incluyendo imagen)
-const updateProfile = async (req, res) => {
-  try {
-    const { username, email } = req.body;
-    const updates = {};
-
-    if (username) updates.username = username;
-    if (email) updates.email = email;
-
-    // Si hay nueva imagen
-    if (req.file) {
-      // Eliminar imagen anterior si existe
-      if (req.user.image) {
-        await deleteFile(req.user.image);
-      }
-      updates.image = req.file.path;
-    }
-
-    const user = await User.findByIdAndUpdate(
-      req.user._id,
-      updates,
-      { new: true, runValidators: true }
-    ).select('-password');
-
-    res.json({
-      message: 'Perfil actualizado exitosamente',
-      user
-    });
-  } catch (error) {
-    res.status(500).json({ message: 'Error al actualizar perfil', error: error.message });
-  }
-};
-
 
 // Ver todos los usuarios (solo admin)
 const getAllUsers = async (req, res) => {
@@ -200,7 +201,6 @@ const changeUserRole = async (req, res) => {
       return res.status(400).json({ message: 'Rol inválido' });
     }
 
-    // Un usuario no puede cambiar su propio rol
     if (req.user._id.toString() === id) {
       return res.status(403).json({ message: 'No puedes cambiar tu propio rol' });
     }
@@ -224,12 +224,11 @@ const changeUserRole = async (req, res) => {
   }
 };
 
-// ACTUALIZAR la función deleteAccount para eliminar la imagen
+// Eliminar cuenta
 const deleteAccount = async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Un usuario normal solo puede eliminar su propia cuenta
     if (req.user.role !== 'admin' && req.user._id.toString() !== id) {
       return res.status(403).json({ message: 'No tienes permiso para eliminar esta cuenta' });
     }
@@ -240,7 +239,6 @@ const deleteAccount = async (req, res) => {
       return res.status(404).json({ message: 'Usuario no encontrado' });
     }
 
-    // Eliminar imagen de Cloudinary si existe
     if (user.image) {
       await deleteFile(user.image);
     }
@@ -257,8 +255,7 @@ module.exports = {
   register, 
   login, 
   getProfile,
-  updateProfile,
-  updateFavoriteGames,
+  updateUser,        // ✅ FUNCIÓN UNIFICADA
   getFavoriteGames,
   getAllUsers,
   changeUserRole,

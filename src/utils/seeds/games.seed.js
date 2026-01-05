@@ -1,8 +1,8 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
-const Game = require('../../api/models/game.model'); // Asegúrate de que esta ruta sea correcta
+const Game = require('../../api/models/game.model');
 
-// Array de juegos de ejemplo adaptado al Schema
+// Array de juegos con TODOS los campos del modelo
 const gamesData = [
     {
         title: "The Legend of Zelda: Breath of the Wild",
@@ -11,7 +11,10 @@ const gamesData = [
         developer: "Nintendo",
         releaseYear: 2017,
         price: 59.99,
-        image: "" // Se añade el campo image
+        rating: 9.7,
+        description: "Una aventura épica de mundo abierto donde exploras Hyrule y luchas contra Calamity Ganon.",
+        available: true,
+        image: ""
     },
     {
         title: "God of War",
@@ -20,6 +23,9 @@ const gamesData = [
         developer: "Santa Monica Studio",
         releaseYear: 2018,
         price: 49.99,
+        rating: 9.5,
+        description: "Kratos y Atreus se embarcan en un viaje épico por los reinos nórdicos.",
+        available: true,
         image: ""
     },
     {
@@ -29,6 +35,9 @@ const gamesData = [
         developer: "FromSoftware",
         releaseYear: 2022,
         price: 59.99,
+        rating: 9.3,
+        description: "Un RPG de acción oscuro en un vasto mundo creado por Hidetaka Miyazaki y George R.R. Martin.",
+        available: true,
         image: ""
     },
     {
@@ -38,6 +47,9 @@ const gamesData = [
         developer: "Rockstar Games",
         releaseYear: 2018,
         price: 39.99,
+        rating: 9.7,
+        description: "Vive la épica historia de Arthur Morgan en el ocaso del Salvaje Oeste americano.",
+        available: true,
         image: ""
     },
     {
@@ -47,6 +59,9 @@ const gamesData = [
         developer: "Mojang Studios",
         releaseYear: 2011,
         price: 26.99,
+        rating: 9.0,
+        description: "Construye, explora y sobrevive en un mundo de bloques infinito.",
+        available: true,
         image: ""
     },
     {
@@ -56,6 +71,9 @@ const gamesData = [
         developer: "Epic Games",
         releaseYear: 2017,
         price: 0,
+        rating: 8.2,
+        description: "Battle Royale gratuito con construcción y temporadas de contenido constante.",
+        available: true,
         image: ""
     },
     {
@@ -65,6 +83,9 @@ const gamesData = [
         developer: "CD Projekt Red",
         releaseYear: 2015,
         price: 39.99,
+        rating: 9.8,
+        description: "Geralt de Rivia busca a su hija adoptiva en un mundo de fantasía oscura lleno de monstruos.",
+        available: true,
         image: ""
     },
     {
@@ -74,6 +95,9 @@ const gamesData = [
         developer: "Nintendo",
         releaseYear: 2017,
         price: 59.99,
+        rating: 9.6,
+        description: "Mario viaja por reinos únicos para rescatar a la Princesa Peach de Bowser.",
+        available: true,
         image: ""
     },
     {
@@ -83,6 +107,9 @@ const gamesData = [
         developer: "343 Industries",
         releaseYear: 2021,
         price: 0,
+        rating: 8.3,
+        description: "El Jefe Maestro regresa en una nueva aventura épica con multijugador gratuito.",
+        available: true,
         image: ""
     },
     {
@@ -92,6 +119,9 @@ const gamesData = [
         developer: "EA Sports",
         releaseYear: 2023,
         price: 69.99,
+        rating: 7.5,
+        description: "La última entrega de la franquicia de fútbol más popular del mundo.",
+        available: true,
         image: ""
     },
     {
@@ -101,6 +131,9 @@ const gamesData = [
         developer: "FromSoftware",
         releaseYear: 2016,
         price: 39.99,
+        rating: 9.2,
+        description: "Un desafiante RPG de acción oscuro donde cada muerte es una lección.",
+        available: true,
         image: ""
     },
     {
@@ -110,6 +143,9 @@ const gamesData = [
         developer: "Nintendo",
         releaseYear: 2020,
         price: 59.99,
+        rating: 9.0,
+        description: "Crea tu paraíso isleño perfecto y convive con adorables vecinos animales.",
+        available: true,
         image: ""
     },
     {
@@ -119,6 +155,9 @@ const gamesData = [
         developer: "Capcom",
         releaseYear: 2021,
         price: 39.99,
+        rating: 8.8,
+        description: "Ethan Winters busca a su hija en un terrorífico pueblo lleno de criaturas.",
+        available: true,
         image: ""
     },
     {
@@ -128,6 +167,9 @@ const gamesData = [
         developer: "Team Cherry",
         releaseYear: 2017,
         price: 14.99,
+        rating: 9.3,
+        description: "Explora un vasto reino subterráneo lleno de secretos y criaturas extrañas.",
+        available: true,
         image: ""
     },
     {
@@ -137,6 +179,9 @@ const gamesData = [
         developer: "Polyphony Digital",
         releaseYear: 2022,
         price: 69.99,
+        rating: 8.7,
+        description: "El simulador de conducción más realista con cientos de autos y circuitos.",
+        available: true,
         image: ""
     }
 ];
@@ -169,7 +214,7 @@ const seedDatabase = async () => {
         // Mostrar algunos ejemplos
         console.log('\n📋 Ejemplos de juegos insertados:');
         games.slice(0, 3).forEach(game => {
-            console.log(` - ${game.title} (${game.genre}) - ${game.platform}`);
+            console.log(` - ${game.title} (${game.genre}) - Rating: ${game.rating}/10`);
         });
 
         console.log('\n🎉 Semilla ejecutada exitosamente');

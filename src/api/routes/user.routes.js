@@ -5,8 +5,7 @@ const {
   register, 
   login, 
   getProfile,
-  updateProfile,
-  updateFavoriteGames,
+  updateUser,        
   getFavoriteGames,
   getAllUsers,
   changeUserRole,
@@ -16,15 +15,16 @@ const { authenticate } = require('../../middlewares/auth.middleware');
 const { isAdmin } = require('../../middlewares/checkRole.middleware');
 
 // Públicas
-router.post('/register', upload.single('image'), register); // 🆕 CON MULTER
+router.post('/register', upload.single('image'), register);
 router.post('/login', login);
 
 // Protegidas (usuario autenticado)
 router.get('/profile', authenticate, getProfile);
-router.put('/profile', authenticate, upload.single('image'), updateProfile); // 🆕 NUEVO
+router.put('/profile', authenticate, upload.single('image'), updateUser);
 router.get('/favorites', authenticate, getFavoriteGames);
-router.post('/favorites', authenticate, updateFavoriteGames);
-router.delete('/favorites/:gameId', authenticate, updateFavoriteGames);
+router.post('/favorites', authenticate, updateUser);           // Añadir favorito
+router.delete('/favorites/:gameId', authenticate, updateUser); // Eliminar favorito
+
 router.delete('/:id', authenticate, deleteAccount);
 
 // Solo admin

@@ -59,20 +59,4 @@ userSchema.methods.comparePassword = async function(candidatePassword) {
   return await bcrypt.compare(candidatePassword, this.password);
 };
 
-// Método para añadir juegos favoritos SIN DUPLICADOS
-userSchema.methods.updateFavoriteGames = function(gameId) {
-  if (!this.favoriteGames.includes(gameId)) {
-    this.favoriteGames.push(gameId);
-  }
-  return this.save();
-};
-
-// Método para eliminar un juego de favoritos
-userSchema.methods.updateFavoriteGames = function(gameId) {
-  this.favoriteGames = this.favoriteGames.filter(
-    id => id.toString() !== gameId.toString()
-  );
-  return this.save();
-};
-
 module.exports = mongoose.model('User', userSchema);
