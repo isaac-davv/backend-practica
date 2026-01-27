@@ -2,9 +2,7 @@
 node_modules/
 
 # Environment variables
-# NOTA: Normalmente el .env NO se sube a GitHub
-# Solo se incluye aquí para facilitar la corrección del proyecto
-# .env
+.env
 
 # Logs
 logs
