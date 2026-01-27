@@ -83,6 +83,11 @@ const getProfile = async (req, res) => {
     const user = await User.findById(req.user._id)
       .select('-password')
       .populate('favoriteGames');
+    
+    if (!user) {
+      return res.status(404).json({ message: 'Usuario no encontrado' });
+    }
+    
     res.json(user);
   } catch (error) {
     res.status(500).json({ message: 'Error', error: error.message });
@@ -92,33 +97,45 @@ const getProfile = async (req, res) => {
 // Actualizar usuario (perfil y favoritos)
 const updateUser = async (req, res) => {
   try {
-    const updates = {};
     const { username, email, gameId } = req.body;
     const { gameId: gameIdParam } = req.params;
     
-    // Determinar si es añadir o eliminar favorito
     const isRemovingFavorite = req.method === 'DELETE';
     const favoriteGameId = gameIdParam || gameId;
 
-    // Si hay gameId, es una operación de favoritos
+    // OPERACIÓN DE FAVORITOS
     if (favoriteGameId) {
-      // Verificar que el juego existe
       const game = await Game.findById(favoriteGameId);
       if (!game) {
         return res.status(404).json({ message: 'Juego no encontrado' });
       }
 
-      // Usar operadores MongoDB para manejar el array
-      if (isRemovingFavorite) {
-        
-        updates.$pull = { favoriteGames: favoriteGameId };
-      } else {
-        
-        updates.$addToSet = { favoriteGames: favoriteGameId };
-      }
+      // Actualizar solo el array de favoritos con operadores MongoDB
+      const updateOperation = isRemovingFavorite 
+        ? { $pull: { favoriteGames: favoriteGameId } }
+        : { $addToSet: { favoriteGames: favoriteGameId } };
+
+      const user = await User.findByIdAndUpdate(
+        req.user._id,
+        updateOperation,
+        { new: true, runValidators: true }
+      )
+      .select('-password')
+      .populate('favoriteGames', 'title genre platform rating');
+
+      const message = isRemovingFavorite 
+        ? 'Juego eliminado de favoritos' 
+        : 'Juego añadido a favoritos';
+
+      return res.json({
+        message,
+        user,
+        favoriteGames: user.favoriteGames
+      });
     }
 
-    // Si hay datos de perfil para actualizar
+    // OPERACIÓN DE ACTUALIZAR PERFIL (sin favoritos)
+    const updates = {};
     if (username) updates.username = username;
     if (email) updates.email = email;
 
@@ -138,16 +155,8 @@ const updateUser = async (req, res) => {
     .select('-password')
     .populate('favoriteGames', 'title genre platform rating');
 
-    // Mensaje apropiado según la operación
-    let message = 'Usuario actualizado exitosamente';
-    if (favoriteGameId) {
-      message = isRemovingFavorite 
-        ? 'Juego eliminado de favoritos' 
-        : 'Juego añadido a favoritos';
-    }
-
     res.json({
-      message,
+      message: 'Usuario actualizado exitosamente',
       user,
       favoriteGames: user.favoriteGames
     });
@@ -159,12 +168,16 @@ const updateUser = async (req, res) => {
   }
 };
 
-// Ver mis juegos favoritos
+// Ver mis juegos favoritos - CORREGIDO
 const getFavoriteGames = async (req, res) => {
   try {
     const user = await User.findById(req.user._id)
       .select('favoriteGames')
       .populate('favoriteGames');
+
+    if (!user) {
+      return res.status(404).json({ message: 'Usuario no encontrado' });
+    }
 
     res.json({
       count: user.favoriteGames.length,
@@ -191,7 +204,7 @@ const getAllUsers = async (req, res) => {
   }
 };
 
-// Cambiar rol de usuario (solo admin)
+// Cambiar rol de usuario (solo admin) - CORREGIDO
 const changeUserRole = async (req, res) => {
   try {
     const { id } = req.params;
@@ -205,26 +218,39 @@ const changeUserRole = async (req, res) => {
       return res.status(403).json({ message: 'No puedes cambiar tu propio rol' });
     }
 
-    const user = await User.findByIdAndUpdate(
-      id,
-      { role },
-      { new: true }
-    ).select('-password');
-
+    const user = await User.findById(id);
     if (!user) {
       return res.status(404).json({ message: 'Usuario no encontrado' });
     }
 
+    // PREVENIR ELIMINAR AL ÚLTIMO ADMIN
+    if (user.role === 'admin' && role === 'user') {
+      const adminCount = await User.countDocuments({ role: 'admin' });
+      if (adminCount <= 1) {
+        return res.status(403).json({ 
+          message: 'No se puede cambiar el rol del último administrador' 
+        });
+      }
+    }
+
+    user.role = role;
+    await user.save();
+
     res.json({
       message: `Rol cambiado a ${role}`,
-      user
+      user: {
+        id: user._id,
+        username: user.username,
+        email: user.email,
+        role: user.role
+      }
     });
   } catch (error) {
     res.status(500).json({ message: 'Error al cambiar rol', error: error.message });
   }
 };
 
-// Eliminar cuenta
+// Eliminar cuenta - CORREGIDO
 const deleteAccount = async (req, res) => {
   try {
     const { id } = req.params;
@@ -237,6 +263,16 @@ const deleteAccount = async (req, res) => {
 
     if (!user) {
       return res.status(404).json({ message: 'Usuario no encontrado' });
+    }
+
+    // PREVENIR ELIMINAR AL ÚLTIMO ADMIN
+    if (user.role === 'admin') {
+      const adminCount = await User.countDocuments({ role: 'admin' });
+      if (adminCount <= 1) {
+        return res.status(403).json({ 
+          message: 'No se puede eliminar al último administrador' 
+        });
+      }
     }
 
     if (user.image) {

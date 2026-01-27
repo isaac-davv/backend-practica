@@ -402,6 +402,12 @@ Content-Type: application/json
    - Al eliminar una cuenta, la imagen se borra de Cloudinary automáticamente
    - Al actualizar la imagen, la anterior se elimina
 
+6. **Protección del último administrador** 
+   - **No se puede cambiar el rol del último admin a "user"**
+   - **No se puede eliminar la cuenta del último admin**
+   - El sistema cuenta cuántos admins existen antes de permitir estas operaciones
+   - Esto garantiza que siempre haya al menos un administrador en el sistema
+
 ---
 
 ## 🌱 Semilla de Datos
